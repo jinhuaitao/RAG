@@ -1,45 +1,75 @@
 <!DOCTYPE html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#f5f6fb" />
     <meta name="description" content="基于自有资料作答的知识库问答：上传或粘贴文档，向量化入库，提问时召回原文并标注引用。" />
     <title>知识库问答 · RAG</title>
-    <link rel="stylesheet" href="/styles.css" />
     <link
       rel="icon"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234c6ef5'/%3E%3Cpath d='M9 10h14M9 16h10M9 22h6' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3C/svg%3E"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop stop-color='%234f5ee8'/%3E%3Cstop offset='1' stop-color='%237c4dff'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='9' fill='url(%23g)'/%3E%3Cpath d='M8 10h10M8 16h7M8 22h5' stroke='white' stroke-width='2.4' stroke-linecap='round'/%3E%3Cpath d='M22 7l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z' fill='white'/%3E%3C/svg%3E"
     />
+    <script>
+      // 在首屏绘制前应用主题，避免深色模式下闪白
+      (function () {
+        try {
+          var mode = localStorage.getItem("rag-kb-theme") || "system";
+          var dark = mode === "dark" || (mode === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+          document.documentElement.dataset.theme = dark ? "dark" : "light";
+        } catch (error) {}
+      })();
+    </script>
+    <link rel="stylesheet" href="/styles.css" />
   </head>
   <body>
     <a class="skip-link" href="#main">跳到主内容</a>
 
-    <header class="appbar">
-      <div class="appbar-inner">
+    <header class="topbar">
+      <div class="topbar-inner">
         <div class="brand">
           <span class="brand-mark" aria-hidden="true">
-            <svg viewBox="0 0 32 32" width="20" height="20">
-              <path d="M9 10h14M9 16h10M9 22h6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" fill="none" />
+            <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 6.5h10M4 11.5h7M4 16.5h5" />
+              <path d="M17.5 4.5l1 2.6 2.6 1-2.6 1-1 2.6-1-2.6-2.6-1 2.6-1z" />
             </svg>
           </span>
-          <h1>知识库问答</h1>
+          <div class="brand-text">
+            <h1>知识库问答</h1>
+            <p>RAG · 每个回答都有据可查</p>
+          </div>
         </div>
 
-        <button id="settingsBtn" class="icon-btn" type="button" aria-label="设置" aria-haspopup="dialog" aria-expanded="false" title="设置">
-          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="3" />
-            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-          </svg>
-        </button>
+        <div class="topbar-actions">
+          <button id="statusPill" class="status-pill" type="button" title="查看服务状态" data-state="pending">
+            <span class="pill-dot" id="statusDot"></span>
+            <span id="statusPillText">连接中…</span>
+          </button>
+          <button id="themeBtn" class="icon-btn" type="button" aria-label="切换主题" title="切换浅色 / 深色"></button>
+          <button id="settingsBtn" class="icon-btn" type="button" aria-label="设置" aria-haspopup="dialog" aria-expanded="false" title="设置">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </button>
+        </div>
       </div>
     </header>
 
     <div id="settingsScrim" class="settings-scrim"></div>
     <aside id="settingsPanel" class="settings-panel" role="dialog" aria-modal="true" aria-labelledby="settingsTitle" inert>
       <div class="settings-head">
-        <h2 id="settingsTitle">设置</h2>
-        <button id="settingsClose" class="icon-btn" type="button" aria-label="关闭设置">
+        <div class="settings-title">
+          <span class="card-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3" />
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
+            </svg>
+          </span>
+          <h2 id="settingsTitle">设置</h2>
+        </div>
+        <button id="settingsClose" class="icon-btn icon-btn-sm" type="button" aria-label="关闭设置">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
             <path d="M6 6l12 12M18 6 6 18" />
           </svg>
@@ -54,44 +84,132 @@
       </section>
 
       <section class="settings-block">
+        <h3>外观主题</h3>
+        <div class="theme-picker" role="radiogroup" aria-label="外观主题">
+          <button class="theme-opt" type="button" role="radio" aria-checked="false" data-theme-mode="system">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="12" rx="2" />
+              <path d="M8 20h8M12 16v4" />
+            </svg>
+            跟随系统
+          </button>
+          <button class="theme-opt" type="button" role="radio" aria-checked="false" data-theme-mode="light">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" />
+              <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+            </svg>
+            浅色
+          </button>
+          <button class="theme-opt" type="button" role="radio" aria-checked="false" data-theme-mode="dark">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />
+            </svg>
+            深色
+          </button>
+        </div>
+      </section>
+
+      <section class="settings-block">
         <h3>访问令牌</h3>
         <div class="token-field">
           <label class="sr-only" for="token">访问令牌</label>
           <input id="token" type="password" placeholder="ADMIN_TOKEN" autocomplete="off" spellcheck="false" />
-          <button id="saveToken" class="btn btn-primary" type="button">保存</button>
+          <button id="toggleToken" class="icon-btn icon-btn-sm" type="button" aria-label="显示或隐藏令牌" title="显示 / 隐藏">
+            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" />
+              <circle cx="12" cy="12" r="2.8" />
+            </svg>
+          </button>
+        </div>
+        <div class="token-actions">
+          <button id="saveToken" class="btn btn-primary btn-sm" type="button">保存并重新连接</button>
+          <button id="clearToken" class="btn btn-ghost btn-sm" type="button">清除</button>
         </div>
         <p class="hint">填与服务端 Secret <code>ADMIN_TOKEN</code> 相同的值；只保存在本浏览器，换设备要重新填。</p>
       </section>
     </aside>
 
-    <div class="navbar">
-      <div class="navbar-inner">
+    <main class="main" id="main">
+      <section class="hero" aria-label="概览">
+        <div class="hero-copy">
+          <span class="eyebrow">
+            <span class="eyebrow-dot"></span>
+            Cloudflare Workers · Vectorize · D1
+          </span>
+          <h2 class="hero-title">让每一个回答，<span>都有据可查</span></h2>
+          <p class="hero-text">上传或粘贴你的资料，提问时自动召回原文片段；答案里的角标点开就是出处，方便逐句核对。</p>
+        </div>
+        <div class="hero-stats">
+          <div class="stat">
+            <span class="stat-label">文档</span>
+            <span class="stat-value"><span id="statDocs">—</span><small>篇</small></span>
+            <span class="stat-sub">已入库资料</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">片段</span>
+            <span class="stat-value"><span id="statChunks">—</span><small>个</small></span>
+            <span class="stat-sub">向量切片</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">嵌入模型</span>
+            <span class="stat-value stat-model" id="statEmbed" title="—">—</span>
+            <span class="stat-sub" id="statEmbedSub">用于检索</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">生成模型</span>
+            <span class="stat-value stat-model" id="statChat" title="—">—</span>
+            <span class="stat-sub" id="statChatSub">用于作答</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="tabs-bar">
         <div class="segmented" role="tablist" aria-label="主导航">
           <button class="seg is-active" type="button" role="tab" id="tab-ask" aria-selected="true" aria-controls="panel-ask" data-tab="ask">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 12a8 8 0 0 1-8 8H4l2.4-3A8 8 0 1 1 21 12z" />
+              <path d="M8.5 11h7M8.5 14h4" />
+            </svg>
             问答
           </button>
           <button class="seg" type="button" role="tab" id="tab-kb" aria-selected="false" aria-controls="panel-kb" data-tab="kb">
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+              <path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5" />
+              <path d="M9 7.5h7M9 11h5" />
+            </svg>
             知识库管理
+            <span id="segDocCount" class="seg-count">0</span>
           </button>
         </div>
-        <p class="navbar-note">答案只依据已入库的资料，引用角标可点开核对原文</p>
+        <p class="tabs-note">答案只依据已入库的资料，引用角标可点开核对原文</p>
       </div>
-    </div>
 
-    <main class="main" id="main">
       <div id="banners" class="banners" role="region" aria-label="提示与待办" hidden></div>
 
       <section id="panel-ask" class="panel is-active" role="tabpanel" aria-labelledby="tab-ask">
         <div class="card composer">
           <div class="card-head">
-            <h2>提问</h2>
-            <span class="hint">⌘ / Ctrl + Enter 提交</span>
+            <div class="card-title">
+              <span class="card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a8 8 0 0 1-8 8H4l2.4-3A8 8 0 1 1 21 12z" />
+                  <path d="M8.5 11h7M8.5 14h4" />
+                </svg>
+              </span>
+              <div>
+                <h2>向知识库提问</h2>
+                <p class="card-sub">模型只依据已入库的资料作答，并标注引用来源</p>
+              </div>
+            </div>
+            <span class="kbd-hint"><kbd>⌘</kbd><span>/</span><kbd>Ctrl</kbd><span>+</span><kbd>Enter</kbd></span>
           </div>
+
           <div class="field">
             <label class="sr-only" for="question">输入问题</label>
             <textarea id="question" rows="3" maxlength="2000" placeholder="例如：跨月的红字确认单要怎么处理才能正常开票？"></textarea>
             <div class="field-foot">
-              <span id="questionCount" class="muted">0 / 2000</span>
+              <span id="questionCount" class="counter">0 / 2000</span>
               <div class="field-actions">
                 <label class="inline-field" for="topK">
                   召回片段
@@ -102,23 +220,76 @@
                     <option value="20">20</option>
                   </select>
                 </label>
-                <button id="askBtn" class="btn btn-primary" type="button">提问</button>
+                <button id="askBtn" class="btn btn-primary" type="button">
+                  <span class="btn-label">提问</span>
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M5 12h14M13 6l6 6-6 6" />
+                  </svg>
+                </button>
               </div>
             </div>
           </div>
+
+          <div class="examples">
+            <span class="examples-label">试试这样问</span>
+            <div id="exampleChips" class="chip-row"></div>
+          </div>
+
+          <div id="historyWrap" class="examples history hidden">
+            <span class="examples-label">最近提问</span>
+            <div id="historyChips" class="chip-row"></div>
+            <button id="clearHistory" class="link-btn" type="button">清空</button>
+          </div>
+
           <div id="askError" class="notice notice-error hidden" role="alert"></div>
+        </div>
+
+        <div id="askLoading" class="card loading-card hidden" aria-live="polite" aria-busy="true">
+          <div class="loading-head">
+            <span class="spinner" aria-hidden="true"></span>
+            <div>
+              <strong>正在检索并生成回答…</strong>
+              <span id="loadingStep" class="muted">向量召回 + 关键词召回</span>
+            </div>
+          </div>
+          <div class="skeleton-lines" aria-hidden="true">
+            <span></span>
+            <span></span>
+            <span></span>
+          </div>
         </div>
 
         <div id="askResult" class="card result hidden">
           <div class="card-head">
-            <h2>回答</h2>
+            <div class="card-title">
+              <span class="card-icon is-success" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z" />
+                  <path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" />
+                </svg>
+              </span>
+              <div>
+                <h2>回答</h2>
+                <p id="answerSub" class="card-sub">依据检索到的资料生成</p>
+              </div>
+            </div>
             <div class="card-actions">
-              <button id="copyAnswer" class="btn btn-ghost" type="button">复制答案</button>
+              <button id="copyAnswer" class="btn btn-ghost btn-sm" type="button">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="11" height="11" rx="2" />
+                  <path d="M5 15V6a2 2 0 0 1 2-2h9" />
+                </svg>
+                <span class="btn-label">复制答案</span>
+              </button>
             </div>
           </div>
           <div id="answer" class="answer"></div>
           <div id="askMeta" class="result-meta"></div>
-          <h3 class="section-title">引用来源</h3>
+          <div id="termsRow" class="terms-row hidden"></div>
+          <div class="sources-head">
+            <h3 class="section-title">引用来源</h3>
+            <span id="sourceCount" class="count-pill">0</span>
+          </div>
           <div id="sources" class="sources"></div>
         </div>
       </section>
@@ -126,38 +297,70 @@
       <section id="panel-kb" class="panel" role="tabpanel" aria-labelledby="tab-kb">
         <div class="card">
           <div class="card-head">
-            <h2>添加知识</h2>
-            <span class="hint">入库前会自动做一轮规则清洗，切片后同时写入原文与向量</span>
+            <div class="card-title">
+              <span class="card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 5v14M5 12h14" />
+                </svg>
+              </span>
+              <div>
+                <h2>添加知识</h2>
+                <p class="card-sub">入库前自动清洗排版噪声，切片后同时写入原文与向量索引</p>
+              </div>
+            </div>
           </div>
 
           <div class="field">
-            <label for="docTitle">文档名称</label>
-            <input id="docTitle" type="text" placeholder="例如：退货政策 v2" />
+            <label for="docTitle">文档名称 <span class="optional">可选</span></label>
+            <input id="docTitle" type="text" placeholder="例如：退货政策 v2（留空则自动取名）" />
           </div>
 
           <div class="mode-switch" role="tablist" aria-label="添加方式">
-            <button class="mode is-active" type="button" role="tab" aria-selected="true" data-mode="paste">粘贴正文</button>
-            <button class="mode" type="button" role="tab" aria-selected="false" data-mode="file">上传文件</button>
-            <button class="mode" type="button" role="tab" aria-selected="false" data-mode="url">网址抓取</button>
+            <button class="mode is-active" type="button" role="tab" aria-selected="true" data-mode="paste">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="8" y="3" width="8" height="4" rx="1" />
+                <path d="M8 5H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
+                <path d="M8 12h8M8 16h5" />
+              </svg>
+              粘贴正文
+            </button>
+            <button class="mode" type="button" role="tab" aria-selected="false" data-mode="file">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 16V4m0 0L8 8m4-4 4 4" />
+                <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
+              </svg>
+              上传文件
+            </button>
+            <button class="mode" type="button" role="tab" aria-selected="false" data-mode="url">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1.5 1.5" />
+                <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1.5-1.5" />
+              </svg>
+              网址抓取
+            </button>
           </div>
 
           <div class="mode-body">
             <div class="mode-panel is-active" data-panel="paste">
               <label class="sr-only" for="pasted">粘贴正文</label>
               <textarea id="pasted" rows="10" placeholder="把文档正文粘贴到这里。&#10;&#10;支持 .txt / .md / .csv / .json / .html 的内容；网页、Word、PDF 复制出来的排版噪声会在入库前被清掉。"></textarea>
+              <div class="paste-foot">
+                <span id="pasteCount" class="counter">0 字</span>
+                <button id="clearPaste" class="link-btn" type="button">清空</button>
+              </div>
             </div>
 
             <div class="mode-panel" data-panel="file">
-              <label class="dropzone" for="files">
+              <label class="dropzone" id="dropzone" for="files">
                 <input id="files" type="file" multiple accept=".txt,.md,.markdown,.csv,.json,.html,.htm" />
                 <span class="dropzone-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M12 16V4m0 0L8 8m4-4 4 4" />
                     <path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" />
                   </svg>
                 </span>
-                <span class="dropzone-title">选择文件（可多选）</span>
-                <span class="dropzone-sub">.txt / .md / .csv / .json / .html</span>
+                <span class="dropzone-title">点击选择文件，或把文件拖到这里</span>
+                <span class="dropzone-sub">支持 .txt / .md / .csv / .json / .html，可一次选多个</span>
               </label>
               <ul id="fileList" class="file-list"></ul>
             </div>
@@ -165,25 +368,85 @@
             <div class="mode-panel" data-panel="url">
               <label class="sr-only" for="pageUrl">网页地址</label>
               <input id="pageUrl" type="url" placeholder="https://example.com/help/return-policy" />
-              <p class="hint hint-block">
-                只抓这一个页面，不做整站爬取。靠 JavaScript 渲染的页面抓不到内容，请改用「粘贴正文」；需要登录的站点同样抓不到。
-              </p>
+              <ul class="url-notes">
+                <li>只抓取填写的这一个页面，不做整站爬取</li>
+                <li>只收服务端返回的 HTML；需要登录或靠 JavaScript 渲染的页面抓不到，请改用「粘贴正文」</li>
+                <li>内网、回环与云元数据地址会被拦截，单页上限 800 KB，最多跟随 3 跳重定向</li>
+              </ul>
             </div>
           </div>
 
           <div class="field-foot">
             <span id="ingestHint" class="muted"></span>
-            <button id="ingestBtn" class="btn btn-primary" type="button">入库</button>
+            <button id="ingestBtn" class="btn btn-primary" type="button">
+              <span class="btn-label">入库正文</span>
+              <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 12h14M13 6l6 6-6 6" />
+              </svg>
+            </button>
           </div>
           <div id="ingestError" class="notice notice-error hidden" role="alert"></div>
         </div>
 
+        <div id="ingestResult" class="card ingest-result hidden" aria-live="polite">
+          <div class="ingest-result-head">
+            <span class="result-check" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </span>
+            <div class="ingest-result-copy">
+              <strong id="ingestResultTitle">已入库</strong>
+              <p id="ingestResultSub" class="card-sub"></p>
+            </div>
+            <div class="ingest-result-actions">
+              <button id="goAskBtn" class="btn btn-ghost btn-sm" type="button">去提问</button>
+              <button id="ingestResultClose" class="icon-btn icon-btn-sm" type="button" aria-label="关闭入库结果">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+                  <path d="M6 6l12 12M18 6 6 18" />
+                </svg>
+              </button>
+            </div>
+          </div>
+          <div id="ingestStats" class="ingest-stats"></div>
+        </div>
+
         <div class="card">
           <div class="card-head">
-            <h2>已入库文档</h2>
+            <div class="card-title">
+              <span class="card-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3H20v15H6.5A2.5 2.5 0 0 0 4 20.5z" />
+                  <path d="M4 20.5A2.5 2.5 0 0 1 6.5 18H20v3H6.5" />
+                </svg>
+              </span>
+              <div>
+                <h2>已入库文档 <span id="docCountBadge" class="count-pill">0</span></h2>
+                <p class="card-sub">删除会同时清掉原文、切片与向量索引</p>
+              </div>
+            </div>
             <div class="card-actions">
-              <input id="docFilter" class="filter-input" type="search" placeholder="按名称筛选" aria-label="按名称筛选文档" />
-              <button id="refreshBtn" class="btn btn-ghost" type="button">刷新</button>
+              <div class="search-box">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="7" />
+                  <path d="m20 20-3.5-3.5" />
+                </svg>
+                <input id="docFilter" type="search" placeholder="按名称筛选" aria-label="按名称筛选文档" />
+              </div>
+              <select id="docSort" aria-label="排序方式">
+                <option value="newest">最近入库</option>
+                <option value="name">名称 A–Z</option>
+                <option value="chunks">片段最多</option>
+              </select>
+              <button id="refreshBtn" class="btn btn-ghost btn-sm" type="button">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M20 11a8 8 0 0 0-14.3-4.2L4 8.5" />
+                  <path d="M4 4v4.5h4.5" />
+                  <path d="M4 13a8 8 0 0 0 14.3 4.2L20 15.5" />
+                  <path d="M20 20v-4.5h-4.5" />
+                </svg>
+                <span class="btn-label">刷新</span>
+              </button>
             </div>
           </div>
           <div id="docList" class="doc-list"></div>
@@ -194,6 +457,24 @@
     <footer class="footer">
       <p>答案由第三方模型接口生成，仅供核对资料使用；每条结论都应回到引用来源逐句确认。</p>
     </footer>
+
+    <div id="confirmScrim" class="modal-scrim" hidden>
+      <div class="modal" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle" aria-describedby="confirmText">
+        <span class="modal-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+            <path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12" />
+            <path d="M10 11v5M14 11v5" />
+          </svg>
+        </span>
+        <h2 id="confirmTitle">删除文档</h2>
+        <p id="confirmText"></p>
+        <div class="modal-actions">
+          <button id="confirmCancel" class="btn btn-ghost" type="button">取消</button>
+          <button id="confirmOk" class="btn btn-danger-solid" type="button">删除</button>
+        </div>
+      </div>
+    </div>
 
     <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
     <script src="/app.js" type="module"></script>
