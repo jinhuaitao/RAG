@@ -424,15 +424,26 @@ function focusSource(index) {
   setTimeout(() => box.classList.remove("is-flash"), 1800);
 }
 
-// 极简 Markdown 渲染：只生成 DOM 节点，不拼 HTML，文档与回答里的内容永远当纯文本处理
+// 安全 Markdown 渲染：只生成 DOM 节点、不拼 HTML，文档与回答里的内容永远当纯文本处理
 function renderInline(target, text, sourceMap) {
-  const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/g);
-  for (const part of parts) {
+  const pattern = /(\*\*[^*]+\*\*|`[^`]+`|\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)|\[\d+\]|~~[^~\n]+~~|\*[^*\n]+\*)/g;
+  for (const part of String(text).split(pattern)) {
     if (!part) continue;
     if (/^\*\*[^*]+\*\*$/.test(part)) {
       target.appendChild(el("strong", "", part.slice(2, -2)));
     } else if (/^`[^`]+`$/.test(part)) {
       target.appendChild(el("code", "inline-code", part.slice(1, -1)));
+    } else if (/^~~[^~\n]+~~$/.test(part)) {
+      target.appendChild(el("del", "answer-del", part.slice(2, -2)));
+    } else if (/^\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)$/.test(part)) {
+      const match = part.match(/^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/);
+      if (match) {
+        const link = el("a", "answer-link", match[1]);
+        link.href = match[2];
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        target.appendChild(link);
+      }
     } else if (/^\[\d+\]$/.test(part)) {
       const number = part.slice(1, -1);
       const sourceTitle = sourceMap?.get(number);
@@ -442,57 +453,221 @@ function renderInline(target, text, sourceMap) {
       chip.setAttribute("aria-label", `查看来源 ${number}${sourceTitle ? `：${sourceTitle}` : ""}`);
       chip.addEventListener("click", () => focusSource(Number(number)));
       target.appendChild(chip);
+    } else if (/^\*[^*\n]+\*$/.test(part)) {
+      target.appendChild(el("em", "answer-em", part.slice(1, -1)));
     } else {
       target.appendChild(document.createTextNode(part));
     }
   }
 }
 
+function isTableSeparator(line) {
+  if (!line.includes("|")) return false;
+  const cells = splitTableRow(line);
+  return cells.length > 0 && cells.every((cell) => /^:?-{1,}:?$/.test(cell));
+}
+
+function splitTableRow(line) {
+  return line
+    .trim()
+    .replace(/^\|/, "")
+    .replace(/\|$/, "")
+    .split("|")
+    .map((cell) => cell.trim());
+}
+
+function renderCodeBlock(target, lang, code) {
+  const block = el("div", "code-block");
+  const head = el("div", "code-head");
+  head.appendChild(el("span", "code-lang", lang || "text"));
+  const copy = el("button", "code-copy", "复制");
+  copy.type = "button";
+  copy.setAttribute("aria-label", "复制代码");
+  copy.addEventListener("click", () => copyText(code, copy, "代码已复制到剪贴板"));
+  head.appendChild(copy);
+  block.appendChild(head);
+  const pre = el("pre");
+  pre.appendChild(el("code", "", code));
+  block.appendChild(pre);
+  target.appendChild(block);
+}
+
 function renderMarkdown(target, text, sourceMap) {
   const lines = String(text ?? "")
     .replace(/\r\n?/g, "\n")
     .split("\n");
-  let list = null;
-  let listType = null;
-  const resetList = () => {
-    list = null;
-    listType = null;
-  };
+  let i = 0;
 
-  for (const raw of lines) {
+  while (i < lines.length) {
+    const raw = lines[i];
     const line = raw.trim();
+
     if (!line) {
-      resetList();
+      i += 1;
       continue;
     }
-    const heading = line.match(/^#{1,4}\s+(.*)$/);
-    if (heading) {
-      resetList();
-      const node = el("h4", "answer-h");
-      renderInline(node, heading[1], sourceMap);
-      target.appendChild(node);
-      continue;
-    }
-    const bullet = line.match(/^[-*•]\s+(.*)$/);
-    const ordered = line.match(/^(\d+)[.、)]\s+(.*)$/);
-    if (bullet || ordered) {
-      const type = bullet ? "ul" : "ol";
-      if (!list || listType !== type) {
-        list = el(type, "answer-list");
-        if (ordered) list.start = Number(ordered[1]);
-        listType = type;
-        target.appendChild(list);
+
+    // 围栏代码块
+    const fence = line.match(/^```\s*([\w+#.-]*)\s*$/);
+    if (fence) {
+      const buffer = [];
+      i += 1;
+      while (i < lines.length && !/^```\s*$/.test(lines[i].trim())) {
+        buffer.push(lines[i]);
+        i += 1;
       }
-      const item = el("li");
-      renderInline(item, bullet ? bullet[1] : ordered[2], sourceMap);
-      list.appendChild(item);
+      if (i < lines.length) i += 1;
+      renderCodeBlock(target, fence[1], buffer.join("\n"));
       continue;
     }
-    resetList();
+
+    // 标题
+    const heading = line.match(/^(#{1,4})\s+(.*)$/);
+    if (heading) {
+      const level = heading[1].length;
+      const node = el("h4", `answer-h answer-h${level}`);
+      renderInline(node, heading[2].replace(/\s+#+\s*$/, ""), sourceMap);
+      target.appendChild(node);
+      i += 1;
+      continue;
+    }
+
+    // 分隔线
+    if (/^(-{3,}|\*{3,}|_{3,})$/.test(line)) {
+      target.appendChild(el("hr", "answer-hr"));
+      i += 1;
+      continue;
+    }
+
+    // 表格：表头行 + 分隔行
+    if (line.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1])) {
+      const headerCells = splitTableRow(line);
+      const aligns = splitTableRow(lines[i + 1]).map((cell) => {
+        if (cell.startsWith(":") && cell.endsWith(":")) return "center";
+        if (cell.endsWith(":")) return "right";
+        return "";
+      });
+      const wrap = el("div", "table-wrap");
+      const table = el("table", "answer-table");
+      const thead = el("thead");
+      const headRow = el("tr");
+      headerCells.forEach((cellText, index) => {
+        const th = el("th");
+        if (aligns[index]) th.style.textAlign = aligns[index];
+        renderInline(th, cellText, sourceMap);
+        headRow.appendChild(th);
+      });
+      thead.appendChild(headRow);
+      table.appendChild(thead);
+      i += 2;
+      const tbody = el("tbody");
+      while (i < lines.length && lines[i].trim() && lines[i].includes("|")) {
+        const cells = splitTableRow(lines[i]);
+        const tr = el("tr");
+        for (let c = 0; c < Math.max(headerCells.length, cells.length); c += 1) {
+          const td = el("td");
+          if (aligns[c]) td.style.textAlign = aligns[c];
+          renderInline(td, cells[c] ?? "", sourceMap);
+          tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+        i += 1;
+      }
+      table.appendChild(tbody);
+      wrap.appendChild(table);
+      target.appendChild(wrap);
+      continue;
+    }
+
+    // 引用块
+    if (/^>\s?/.test(line)) {
+      const quote = el("blockquote", "answer-quote");
+      while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
+        const content = lines[i].trim().replace(/^>\s?/, "");
+        if (content.trim()) {
+          const p = el("p");
+          renderInline(p, content, sourceMap);
+          quote.appendChild(p);
+        }
+        i += 1;
+      }
+      target.appendChild(quote);
+      continue;
+    }
+
+    // 列表（支持缩进子项与任务项）
+    const firstBullet = raw.match(/^(\s*)[-*+•]\s+(.*)$/);
+    const firstOrdered = raw.match(/^(\s*)(\d+)[.、)]\s+(.*)$/);
+    if (firstBullet || firstOrdered) {
+      const ordered = Boolean(firstOrdered);
+      const list = el(ordered ? "ol" : "ul", "answer-list");
+      let baseIndent = null;
+      while (i < lines.length) {
+        const currentRaw = lines[i];
+        const bullet = currentRaw.match(/^(\s*)[-*+•]\s+(.*)$/);
+        const order = currentRaw.match(/^(\s*)(\d+)[.、)]\s+(.*)$/);
+        if (!bullet && !order) break;
+        const currentOrdered = Boolean(order);
+        const indent = (order ? order[1] : bullet[1]).replace(/\t/g, "  ").length;
+        if (baseIndent === null) baseIndent = indent;
+        if (currentOrdered !== ordered && indent <= baseIndent) break;
+        if (ordered && list.children.length === 0) {
+          const start = Number(order[2]);
+          if (start > 1) {
+            list.start = start;
+            list.style.counterReset = `ans ${start - 1}`;
+          }
+        }
+        const content = order ? order[3] : bullet[2];
+        const item = el("li");
+        if (indent > baseIndent) item.classList.add("is-sub");
+        const task = content.match(/^\[([ xX])\]\s+(.*)$/);
+        if (task) {
+          const checked = task[1].toLowerCase() === "x";
+          item.classList.add("is-task");
+          if (checked) item.classList.add("is-checked");
+          const box = el("span", "task-box");
+          box.setAttribute("aria-hidden", "true");
+          if (checked) box.innerHTML = svg("check", 11);
+          item.appendChild(box);
+          renderInline(item, task[2], sourceMap);
+        } else {
+          renderInline(item, content, sourceMap);
+        }
+        list.appendChild(item);
+        i += 1;
+      }
+      target.appendChild(list);
+      continue;
+    }
+
+    // 普通段落：连续行合并，单换行用 <br> 保留
     const paragraph = el("p", "answer-p");
-    renderInline(paragraph, line, sourceMap);
+    let first = true;
+    while (i < lines.length) {
+      const current = lines[i];
+      const trimmed = current.trim();
+      if (!trimmed) break;
+      if (!first) {
+        const blockStart =
+          /^```/.test(trimmed) ||
+          /^#{1,4}\s+/.test(trimmed) ||
+          /^>\s?/.test(trimmed) ||
+          /^(-{3,}|\*{3,}|_{3,})$/.test(trimmed) ||
+          /^\s*[-*+•]\s+/.test(current) ||
+          /^\s*\d+[.、)]\s+/.test(current) ||
+          (trimmed.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]));
+        if (blockStart) break;
+        paragraph.appendChild(el("br"));
+      }
+      renderInline(paragraph, trimmed, sourceMap);
+      first = false;
+      i += 1;
+    }
     target.appendChild(paragraph);
   }
+
+  if (!target.childNodes.length) target.appendChild(el("p", "answer-p answer-empty", "（没有返回正文）"));
 }
 
 function renderAnswer(target, data) {
