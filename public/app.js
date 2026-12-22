@@ -46,7 +46,49 @@ const ICONS = {
   trash:
     '<path d="M4 7h16M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/><path d="M10 11v5M14 11v5"/>',
   chat: '<path d="M21 12a8 8 0 0 1-8 8H4l2.4-3A8 8 0 1 1 21 12z"/><path d="M8.5 11h7M8.5 14h4"/>',
+  sparkle:
+    '<path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M18.5 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  listChecks:
+    '<path d="M9 6h11M9 12h11M9 18h11"/><path d="m3.5 6 1.5 1.5L7.5 5"/><path d="m3.5 12 1.5 1.5L7.5 11"/><path d="m3.5 18 1.5 1.5L7.5 17"/>',
+  scale:
+    '<path d="M12 3v18"/><path d="M5 7h14"/><path d="m5 7-3 6a3.5 3.5 0 0 0 6 0z"/><path d="m19 7-3 6a3.5 3.5 0 0 0 6 0z"/><path d="M8 21h8"/>',
+  receipt:
+    '<path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  rotate: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>',
+  lightbulb:
+    '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.4 1.1 2.2h5c0-.8.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
+  checkCircle: '<circle cx="12" cy="12" r="9"/><path d="m8 12.5 2.6 2.6L16 9.5"/>',
+  shield: '<path d="M12 3 5 6v5c0 4.4 2.9 8.3 7 9.8 4.1-1.5 7-5.4 7-9.8V6z"/><path d="m9 12 2 2 4-4"/>',
+  users:
+    '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><path d="M16 5.5a3 3 0 0 1 0 5.8M17 14.2c2.3.7 4 2.8 4 5.8"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
+  quote:
+    '<path d="M9 7H5a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1c0 2-1 3-3 4"/><path d="M19 7h-4a2 2 0 0 0-2 2v3a2 2 0 0 0 2 2h2v1c0 2-1 3-3 4"/>',
+  external: '<path d="M14 5h5v5"/><path d="M19 5 11 13"/><path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/>',
+  copy: '<rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/>',
+  code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
+  layers: '<path d="M12 3 3 7.5l9 4.5 9-4.5z"/><path d="m3 12 9 4.5 9-4.5"/><path d="m3 16.5 9 4.5 9-4.5"/>',
+  hash: '<path d="M5 9h14M5 15h14M10 4 8 20M16 4l-2 16"/>',
+  cpu: '<rect x="7" y="7" width="10" height="10" rx="2"/><path d="M9 3v2M15 3v2M9 19v2M15 19v2M3 9h2M3 15h2M19 9h2M19 15h2"/>',
+  tag: '<path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
+  bookOpen:
+    '<path d="M12 6c-2-1.5-5-2-8-1.5v13C7 17 10 17.5 12 19c2-1.5 5-2 8-1.5v-13C17 4 14 4.5 12 6z"/><path d="M12 6v13"/>',
 };
+
+// 标题语义 → 图标与配色（按顺序匹配，兜底用星光）
+const HEADING_ICONS = [
+  { test: /步骤|操作|流程|怎么做|如何|方法/, icon: "listChecks", tone: "indigo" },
+  { test: /对比|区别|比较|一览|差异|选型/, icon: "scale", tone: "violet" },
+  { test: /期限|时间|时限|多久|截止|周期/, icon: "clock", tone: "teal" },
+  { test: /发票|开票|票据|费用|金额|价格|收费|报销/, icon: "receipt", tone: "amber" },
+  { test: /退货|退款|换货|售后|退换/, icon: "rotate", tone: "teal" },
+  { test: /注意|风险|警告|限制|禁止|例外/, icon: "alert", tone: "amber" },
+  { test: /原因|原理|为什么|背景|依据/, icon: "lightbulb", tone: "violet" },
+  { test: /资料|材料|文件|要求|条件|清单|准备/, icon: "fileText", tone: "indigo" },
+  { test: /结论|总结|要点|结果|建议|小结/, icon: "checkCircle", tone: "success" },
+  { test: /安全|隐私|合规|权限/, icon: "shield", tone: "indigo" },
+  { test: /联系|客服|人员|负责|支持/, icon: "users", tone: "violet" },
+];
 
 const state = {
   token: localStorage.getItem(TOKEN_KEY) || "",
@@ -438,10 +480,16 @@ function renderInline(target, text, sourceMap) {
     } else if (/^\[[^\]\n]+\]\(https?:\/\/[^\s)]+\)$/.test(part)) {
       const match = part.match(/^\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)$/);
       if (match) {
-        const link = el("a", "answer-link", match[1]);
+        const link = el("a", "answer-link");
         link.href = match[2];
         link.target = "_blank";
         link.rel = "noopener noreferrer";
+        link.title = match[2];
+        link.appendChild(el("span", "", match[1]));
+        const ext = el("span", "link-icon");
+        ext.setAttribute("aria-hidden", "true");
+        ext.innerHTML = svg("external", 11);
+        link.appendChild(ext);
         target.appendChild(link);
       }
     } else if (/^\[\d+\]$/.test(part)) {
@@ -476,13 +524,28 @@ function splitTableRow(line) {
     .map((cell) => cell.trim());
 }
 
+function headingMeta(text) {
+  const clean = String(text).replace(/[*`_~]/g, "").trim();
+  for (const rule of HEADING_ICONS) {
+    if (rule.test.test(clean)) return rule;
+  }
+  return { icon: "sparkle", tone: "indigo" };
+}
+
 function renderCodeBlock(target, lang, code) {
   const block = el("div", "code-block");
   const head = el("div", "code-head");
-  head.appendChild(el("span", "code-lang", lang || "text"));
-  const copy = el("button", "code-copy", "复制");
+  const label = el("span", "code-label");
+  const codeIcon = el("span", "code-icon");
+  codeIcon.setAttribute("aria-hidden", "true");
+  codeIcon.innerHTML = svg("code", 13);
+  label.appendChild(codeIcon);
+  label.appendChild(el("span", "code-lang", lang || "text"));
+  head.appendChild(label);
+  const copy = el("button", "code-copy");
   copy.type = "button";
   copy.setAttribute("aria-label", "复制代码");
+  copy.innerHTML = `${svg("copy", 12)}<span class="btn-label">复制</span>`;
   copy.addEventListener("click", () => copyText(code, copy, "代码已复制到剪贴板"));
   head.appendChild(copy);
   block.appendChild(head);
@@ -521,12 +584,21 @@ function renderMarkdown(target, text, sourceMap) {
       continue;
     }
 
-    // 标题
+    // 标题：按语义配图标
     const heading = line.match(/^(#{1,4})\s+(.*)$/);
     if (heading) {
       const level = heading[1].length;
+      const titleText = heading[2].replace(/\s+#+\s*$/, "");
+      const meta = headingMeta(titleText);
       const node = el("h4", `answer-h answer-h${level}`);
-      renderInline(node, heading[2].replace(/\s+#+\s*$/, ""), sourceMap);
+      node.dataset.tone = meta.tone;
+      const badge = el("span", "answer-icon");
+      badge.setAttribute("aria-hidden", "true");
+      badge.innerHTML = svg(meta.icon, 15);
+      node.appendChild(badge);
+      const textWrap = el("span", "answer-h-text");
+      renderInline(textWrap, titleText, sourceMap);
+      node.appendChild(textWrap);
       target.appendChild(node);
       i += 1;
       continue;
@@ -579,18 +651,29 @@ function renderMarkdown(target, text, sourceMap) {
       continue;
     }
 
-    // 引用块
+    // 引用块：按内容判断语气并配图标
     if (/^>\s?/.test(line)) {
-      const quote = el("blockquote", "answer-quote");
+      const quoteLines = [];
       while (i < lines.length && /^>\s?/.test(lines[i].trim())) {
         const content = lines[i].trim().replace(/^>\s?/, "");
-        if (content.trim()) {
-          const p = el("p");
-          renderInline(p, content, sourceMap);
-          quote.appendChild(p);
-        }
+        if (content.trim()) quoteLines.push(content);
         i += 1;
       }
+      const joined = quoteLines.join(" ");
+      const tone = /注意|警告|风险|禁止/.test(joined) ? "warn" : /提示|说明|备注/.test(joined) ? "indigo" : "violet";
+      const quote = el("blockquote", "answer-quote");
+      quote.dataset.tone = tone;
+      const quoteIcon = el("span", "quote-icon");
+      quoteIcon.setAttribute("aria-hidden", "true");
+      quoteIcon.innerHTML = svg(tone === "warn" ? "alert" : "quote", 14);
+      quote.appendChild(quoteIcon);
+      const body = el("div", "quote-body");
+      for (const content of quoteLines) {
+        const p = el("p");
+        renderInline(p, content, sourceMap);
+        body.appendChild(p);
+      }
+      quote.appendChild(body);
       target.appendChild(quote);
       continue;
     }
@@ -620,7 +703,8 @@ function renderMarkdown(target, text, sourceMap) {
         }
         const content = order ? order[3] : bullet[2];
         const item = el("li");
-        if (indent > baseIndent) item.classList.add("is-sub");
+        const isSub = indent > baseIndent;
+        if (isSub) item.classList.add("is-sub");
         const task = content.match(/^\[([ xX])\]\s+(.*)$/);
         if (task) {
           const checked = task[1].toLowerCase() === "x";
@@ -632,6 +716,14 @@ function renderMarkdown(target, text, sourceMap) {
           item.appendChild(box);
           renderInline(item, task[2], sourceMap);
         } else {
+          // 无序项与缩进子项用圆形箭头图标，有序项保留数字徽章
+          if (!currentOrdered || isSub) {
+            item.classList.add("has-mark");
+            const mark = el("span", "li-mark");
+            mark.setAttribute("aria-hidden", "true");
+            mark.innerHTML = svg("chevron", isSub ? 10 : 11);
+            item.appendChild(mark);
+          }
           renderInline(item, content, sourceMap);
         }
         list.appendChild(item);
@@ -641,14 +733,13 @@ function renderMarkdown(target, text, sourceMap) {
       continue;
     }
 
-    // 普通段落：连续行合并，单换行用 <br> 保留
-    const paragraph = el("p", "answer-p");
-    let first = true;
+    // 普通段落：连续行合并，单换行用 <br> 保留；以「注意/提示/结论」开头时渲染成带图标的提示块
+    const paraLines = [];
     while (i < lines.length) {
       const current = lines[i];
       const trimmed = current.trim();
       if (!trimmed) break;
-      if (!first) {
+      if (paraLines.length > 0) {
         const blockStart =
           /^```/.test(trimmed) ||
           /^#{1,4}\s+/.test(trimmed) ||
@@ -658,12 +749,40 @@ function renderMarkdown(target, text, sourceMap) {
           /^\s*\d+[.、)]\s+/.test(current) ||
           (trimmed.includes("|") && i + 1 < lines.length && isTableSeparator(lines[i + 1]));
         if (blockStart) break;
-        paragraph.appendChild(el("br"));
       }
-      renderInline(paragraph, trimmed, sourceMap);
-      first = false;
+      paraLines.push(trimmed);
       i += 1;
     }
+
+    const note = paraLines[0].match(/^(注意|警告|重要|提示|说明|备注|结论|总结)\s*[:：]\s*(.*)$/);
+    if (note) {
+      const kind = note[1];
+      const tone = /注意|警告|重要/.test(kind) ? "warn" : /结论|总结/.test(kind) ? "success" : "indigo";
+      const noteIcon = tone === "warn" ? "alert" : tone === "success" ? "checkCircle" : "info";
+      const box = el("div", "answer-note");
+      box.dataset.tone = tone;
+      const icon = el("span", "note-icon");
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = svg(noteIcon, 15);
+      box.appendChild(icon);
+      const body = el("div", "note-body");
+      const p = el("p");
+      renderInline(p, note[2], sourceMap);
+      for (let n = 1; n < paraLines.length; n += 1) {
+        p.appendChild(el("br"));
+        renderInline(p, paraLines[n], sourceMap);
+      }
+      body.appendChild(p);
+      box.appendChild(body);
+      target.appendChild(box);
+      continue;
+    }
+
+    const paragraph = el("p", "answer-p");
+    paraLines.forEach((lineText, index) => {
+      if (index > 0) paragraph.appendChild(el("br"));
+      renderInline(paragraph, lineText, sourceMap);
+    });
     target.appendChild(paragraph);
   }
 
@@ -767,17 +886,18 @@ function renderSources(target, sources, terms) {
 function renderMeta(data) {
   const host = $("askMeta");
   host.textContent = "";
-  const item = (label, value, warn = false) => {
+  const item = (label, value, warn = false, icon = "info") => {
     const node = el("span", `meta-item${warn ? " is-warn" : ""}`);
+    node.appendChild(iconEl(icon, 12));
     node.append(el("b", "", label), document.createTextNode(value));
     return node;
   };
-  host.appendChild(item("候选", `${data.timings.candidates} 个片段`));
-  host.appendChild(item("采用", `${data.sources.length} 个来源`));
-  host.appendChild(item("耗时", `${data.timings.totalMs} ms`));
-  if (data.usage?.total_tokens) host.appendChild(item("Token", `${data.usage.total_tokens}`));
-  if (data.model) host.appendChild(item("模型", data.model));
-  if (data.noContext) host.appendChild(item("状态", "资料不足，未调用模型", true));
+  host.appendChild(item("候选", `${data.timings.candidates} 个片段`, false, "layers"));
+  host.appendChild(item("采用", `${data.sources.length} 个来源`, false, "checkCircle"));
+  host.appendChild(item("耗时", `${data.timings.totalMs} ms`, false, "clock"));
+  if (data.usage?.total_tokens) host.appendChild(item("Token", `${data.usage.total_tokens}`, false, "hash"));
+  if (data.model) host.appendChild(item("模型", data.model, false, "cpu"));
+  if (data.noContext) host.appendChild(item("状态", "资料不足，未调用模型", true, "alert"));
 }
 
 function renderTerms(terms) {
@@ -789,7 +909,10 @@ function renderTerms(terms) {
     return;
   }
   row.classList.remove("hidden");
-  row.appendChild(el("span", "terms-label", "检索词"));
+  const label = el("span", "terms-label");
+  label.appendChild(iconEl("tag", 12));
+  label.appendChild(document.createTextNode("检索词"));
+  row.appendChild(label);
   const shown = list.slice(0, 8);
   for (const term of shown) row.appendChild(el("span", "term-chip", term));
   if (list.length > shown.length) row.appendChild(el("span", "terms-label", `+${list.length - shown.length}`));

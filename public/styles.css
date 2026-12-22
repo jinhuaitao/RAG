@@ -834,38 +834,49 @@ body.modal-open {
   box-shadow: var(--shadow-md);
 }
 
-.stat[data-tone="indigo"] {
+/* 通用语义色调：统计卡、回答标题、提示块、引用块共用 */
+[data-tone="indigo"] {
   --tone: var(--accent);
   --tone-soft: var(--accent-soft);
   --tone-line: var(--accent-line);
 }
-.stat[data-tone="violet"] {
+[data-tone="violet"] {
   --tone: #7c4dff;
   --tone-soft: #f2ecff;
   --tone-line: #ddceff;
 }
-.stat[data-tone="teal"] {
+[data-tone="teal"] {
   --tone: #0b8a8a;
   --tone-soft: #e3f6f6;
   --tone-line: #b8e3e3;
 }
-.stat[data-tone="amber"] {
+[data-tone="amber"] {
   --tone: #b36b00;
   --tone-soft: #fdf3e2;
   --tone-line: #f0d6aa;
 }
+[data-tone="success"] {
+  --tone: var(--success);
+  --tone-soft: var(--success-soft);
+  --tone-line: var(--success-line);
+}
+[data-tone="warn"] {
+  --tone: var(--warn);
+  --tone-soft: var(--warn-soft);
+  --tone-line: var(--warn-line);
+}
 
-:root[data-theme="dark"] .stat[data-tone="violet"] {
+:root[data-theme="dark"] [data-tone="violet"] {
   --tone: #b197fc;
   --tone-soft: #221a3a;
   --tone-line: #3a2d63;
 }
-:root[data-theme="dark"] .stat[data-tone="teal"] {
+:root[data-theme="dark"] [data-tone="teal"] {
   --tone: #4dd4d4;
   --tone-soft: #0f2a2a;
   --tone-line: #1e4a4a;
 }
-:root[data-theme="dark"] .stat[data-tone="amber"] {
+:root[data-theme="dark"] [data-tone="amber"] {
   --tone: #ffc078;
   --tone-soft: #2a2013;
   --tone-line: #4a3a1f;
@@ -1135,11 +1146,18 @@ body.modal-open {
 }
 
 .section-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   color: var(--muted);
   font-size: 12px;
   font-weight: 650;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+}
+
+.section-title svg {
+  color: var(--accent);
 }
 
 .count-pill {
@@ -1823,11 +1841,10 @@ select {
 }
 
 .answer-h {
-  position: relative;
   display: flex;
   align-items: center;
-  gap: 9px;
-  margin: 24px 0 10px;
+  gap: 10px;
+  margin: 24px 0 11px;
   font-size: 15.5px;
   font-weight: 680;
   line-height: 1.5;
@@ -1835,19 +1852,32 @@ select {
   color: var(--ink);
 }
 
-.answer-h::before {
-  content: "";
-  width: 4px;
-  height: 1.05em;
+.answer-icon {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
   flex: none;
-  border-radius: 3px;
-  background: var(--accent-grad);
+  border-radius: 9px;
+  background: var(--tone-soft, var(--accent-soft));
+  color: var(--tone, var(--accent));
+  border: 1px solid var(--tone-line, var(--accent-line));
+}
+
+.answer-h-text {
+  min-width: 0;
 }
 
 .answer-h1 {
   font-size: 17.5px;
-  padding-bottom: 8px;
+  padding-bottom: 9px;
   border-bottom: 1px solid var(--line);
+}
+
+.answer-h1 .answer-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
 }
 
 .answer-h2 {
@@ -1903,13 +1933,14 @@ ol.answer-list li::before {
   width: 21px;
   height: 21px;
   border-radius: 7px;
-  border: 1px solid var(--accent-line);
-  background: var(--accent-soft);
-  color: var(--accent);
+  border: none;
+  background: var(--accent-grad);
+  color: var(--accent-ink);
   font-size: 11.5px;
   font-weight: 700;
   line-height: 1;
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 4px 10px -5px color-mix(in srgb, var(--accent) 80%, transparent);
 }
 
 .answer-list li.is-sub {
@@ -1933,6 +1964,40 @@ ol.answer-list li.is-sub::before {
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+/* 无序项与子项：圆形箭头图标 */
+.answer-list li.has-mark {
+  padding-left: 28px;
+}
+
+.answer-list li.has-mark::before,
+ol.answer-list li.has-mark::before {
+  display: none;
+}
+
+.answer-list li.is-sub.has-mark {
+  padding-left: 25px;
+}
+
+.li-mark {
+  position: absolute;
+  left: 0;
+  top: 0.36em;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-line);
+  color: var(--accent);
+}
+
+.answer-list li.is-sub .li-mark {
+  width: 15px;
+  height: 15px;
+  top: 0.4em;
 }
 
 .answer-list li.is-task {
@@ -1993,6 +2058,14 @@ ol.answer-list li.is-sub::before {
   text-decoration-color: currentColor;
 }
 
+.link-icon {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 2px;
+  vertical-align: -1px;
+  opacity: 0.72;
+}
+
 .inline-code {
   padding: 1.5px 6px;
   border: 1px solid var(--accent-line);
@@ -2011,14 +2084,34 @@ ol.answer-list li.is-sub::before {
 }
 
 .answer-quote {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
   margin: 12px 0 16px;
-  padding: 11px 15px;
-  border-left: 3px solid var(--accent);
+  padding: 12px 14px;
+  border-left: 3px solid var(--tone, var(--accent));
   border-radius: 0 var(--r-sm) var(--r-sm) 0;
-  background: var(--surface-2);
+  background: color-mix(in srgb, var(--tone-soft, var(--surface-2)) 52%, var(--surface));
   color: var(--ink-2);
   font-size: 14.5px;
   line-height: 1.8;
+}
+
+.quote-icon {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  flex: none;
+  margin-top: 2px;
+  border-radius: 7px;
+  background: var(--surface);
+  border: 1px solid var(--tone-line, var(--line));
+  color: var(--tone, var(--accent));
+}
+
+.quote-body {
+  min-width: 0;
 }
 
 .answer-quote p {
@@ -2027,6 +2120,46 @@ ol.answer-list li.is-sub::before {
 
 .answer-quote p + p {
   margin-top: 6px;
+}
+
+/* 以「注意 / 提示 / 结论」开头的段落 → 带图标的提示块 */
+.answer-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--tone-line, var(--line));
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--tone-soft, var(--surface-2)) 58%, var(--surface));
+  color: var(--ink-2);
+  font-size: 14px;
+  line-height: 1.8;
+}
+
+.note-icon {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  flex: none;
+  margin-top: 1px;
+  border-radius: 8px;
+  background: var(--surface);
+  border: 1px solid var(--tone-line, var(--line));
+  color: var(--tone, var(--accent));
+}
+
+.note-body {
+  min-width: 0;
+}
+
+.note-body p {
+  margin: 0;
+}
+
+.note-body strong {
+  color: var(--ink);
 }
 
 .code-block {
@@ -2048,6 +2181,17 @@ ol.answer-list li.is-sub::before {
   border-bottom: 1px solid var(--code-line);
 }
 
+.code-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.code-icon {
+  display: inline-flex;
+  color: var(--code-muted);
+}
+
 .code-lang {
   color: var(--code-muted);
   font-family: var(--mono);
@@ -2056,6 +2200,9 @@ ol.answer-list li.is-sub::before {
 }
 
 .code-copy {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   padding: 3px 8px;
   border: 1px solid transparent;
   border-radius: 6px;
@@ -2193,7 +2340,7 @@ ol.answer-list li.is-sub::before {
 
 .meta-item {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 5px;
   padding: 4px 10px;
   border-radius: var(--r-full);
@@ -2201,6 +2348,14 @@ ol.answer-list li.is-sub::before {
   border: 1px solid var(--line);
   color: var(--muted);
   font-size: 12px;
+}
+
+.meta-item .icon {
+  color: var(--muted);
+}
+
+.meta-item.is-warn .icon {
+  color: var(--warn);
 }
 
 .meta-item b {
@@ -2223,6 +2378,9 @@ ol.answer-list li.is-sub::before {
 }
 
 .terms-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   color: var(--muted);
   font-size: 12px;
 }
