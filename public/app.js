@@ -802,6 +802,15 @@ function renderAnswer(target, data) {
   if (!data.answer) target.appendChild(el("p", "answer-p answer-empty", "（没有返回正文）"));
 }
 
+function cleanExcerpt(text) {
+  return String(text || "")
+    .replace(/^#{1,6}\s+/gm, "")
+    .replace(/\*\*|__|`|~~/g, "")
+    .replace(/^>\s?/gm, "")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+}
+
 function renderExcerpt(target, text, terms) {
   const list = [...new Set((terms || []).filter((term) => typeof term === "string" && term.length >= 2))]
     .sort((a, b) => b.length - a.length)
@@ -850,7 +859,7 @@ function renderSources(target, sources, terms) {
     meter.appendChild(fill);
     box.appendChild(meter);
 
-    const excerpt = source.excerpt || "";
+    const excerpt = cleanExcerpt(source.excerpt || "");
     const excerptBox = el("div", "source-excerpt");
     const excerptText = el("p", "excerpt-text");
     renderExcerpt(excerptText, excerpt + (excerpt.length >= 300 ? " …" : ""), terms);
@@ -1450,12 +1459,7 @@ async function submitAsk() {
       ? "没有找到足够相关的资料，未调用模型"
       : `由 ${data.model || "模型"} 依据检索到的资料生成`;
 
-    const rq = $("resultQuestion");
-    rq.textContent = "";
-    const rqIcon = el("span", "rq-icon");
-    rqIcon.innerHTML = svg("chat", 13);
-    rq.appendChild(rqIcon);
-    rq.appendChild(el("span", "rq-text", question));
+    $("resultQuestion").textContent = question;
 
     $("askResult").classList.toggle("is-nocontext", Boolean(data.noContext));
     for (const id of ["copyAnswer", "copyAnswerSources", "downloadAnswer"]) $(id).disabled = !data.answer;

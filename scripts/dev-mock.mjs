@@ -97,7 +97,41 @@ function mockEmbeddings(res, body) {
   );
 }
 
-// 假的 /v1/chat/completions：从提示词里认出资料与问题，拼一段带编号的回答
+// 假的 /v1/chat/completions：从提示词里认出资料与问题，拼一段排版完整的模拟回答
+function summarize(text, max = 72) {
+  const clean = String(text)
+    .split("\n")
+    .filter((line) => !/^\s*#{1,6}\s+/.test(line))
+    .join("\n")
+    .replace(/\*\*|__|`|~~/g, "")
+    .replace(/^>\s?/gm, "")
+    .replace(/^\s*[-*+•]\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  if (!clean) return "";
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const stop = Math.max(
+    cut.lastIndexOf("。"),
+    cut.lastIndexOf("！"),
+    cut.lastIndexOf("？"),
+    cut.lastIndexOf("；"),
+    cut.lastIndexOf("，")
+  );
+  return stop > max * 0.45 ? cut.slice(0, stop + 1) : `${cut}…`;
+}
+
+function parseContextBlocks(context) {
+  return context
+    .split(/\n\n---\n\n/)
+    .map((block) => {
+      const match = block.trim().match(/^【(\d+)】《([^》]+)》（片段 ([^）]+)）\n?([\s\S]*)$/);
+      if (!match) return null;
+      return { n: match[1], title: match[2], chunks: match[3], body: match[4] || "" };
+    })
+    .filter(Boolean);
+}
+
 function mockChat(res, body) {
   let payload;
   try {
@@ -110,7 +144,8 @@ function mockChat(res, body) {
   // content 可能是字符串，也可能是 [{type:"text",text:"…"}] 分片
   const user = typeof raw === "string" ? raw : (raw ?? []).map((part) => part?.text ?? "").join("");
   const context = user.match(/【参考资料】([\s\S]*?)【问题】/)?.[1] ?? "";
-  const question = user.match(/【问题】\n([\s\S]*)$/)?.[1]?.trim() ?? "";
+  // 只取问题正文，末尾的【重点词】是提示词附加线索，不该出现在回答里
+  const question = (user.match(/【问题】\n([\s\S]*?)(?:\n【重点词】|$)/)?.[1] ?? "").trim();
   // 提问里带「模拟失败」就模拟魔搭社区这类网关：只收「最后一条 role 是 user」的单条消息，
   // 多条消息或非 user 结尾一律拒绝，用来验证自动降级重试
   if (/模拟失败/.test(question)) {
@@ -130,10 +165,28 @@ function mockChat(res, body) {
       return;
     }
   }
-  const numbered = [...context.matchAll(/【(\d+)】《([^》]+)》/g)].map(([, n, title]) => `[${n}]《${title}》`);
-  const content = context.trim()
-    ? `（模拟回答，非真实模型输出）关于“${question}”：依据 ${numbered.join("、") || "[1]"}。`
-    : "知识库中没有相关信息。";
+  const blocks = parseContextBlocks(context.trim());
+  let content;
+  if (!context.trim() || !blocks.length) {
+    content = "知识库中没有相关信息。";
+  } else {
+    const lines = [];
+    lines.push("> **模拟回答**：当前使用离线假模型，以下内容用于预览排版；接入真实模型后会依据资料生成正式回答。");
+    lines.push("");
+    lines.push(`关于“${question}”，根据知识库中检索到的资料，可以确认以下要点：`);
+    lines.push("");
+    for (const block of blocks) {
+      const snippet = summarize(block.body);
+      lines.push(`${block.n}. **《${block.title}》**：${snippet ? `${snippet} ` : ""}[${block.n}]`);
+    }
+    lines.push("");
+    lines.push("### 说明");
+    lines.push("");
+    lines.push(`- 以上要点均来自已入库文档，点击角标 [${blocks[0].n}] 可定位到来源核对原文`);
+    lines.push(`- 本次共命中 ${blocks.length} 个文档片段，模拟模型仅依据这些片段作答`);
+    lines.push("- 接入真实模型只需在 Workers 控制台配置 API_URL 与 API_KEY");
+    content = lines.join("\n");
+  }
   res.writeHead(200, { "content-type": "application/json" });
   res.end(
     JSON.stringify({
