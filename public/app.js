@@ -20,6 +20,10 @@ const EXAMPLES = [
   "退货申请需要在几天内提交？",
   "发票开错了怎么重开？",
 ];
+const SAMPLE_DOC = {
+  title: "退货政策（示例）",
+  text: "# 退货政策\n\n## 一、退货期限\n退货申请需在签收后七天内提交，逾期将无法受理。\n\n## 二、商品要求\n商品需保持完好，附带发票、赠品与包装。\n\n## 三、发票处理\n跨月发票需要先开具红字确认单，再重新开具发票。",
+};
 
 // 仅由本文件内的常量渲染，不接受任何外部输入
 const ICONS = {
@@ -54,6 +58,9 @@ const state = {
   mode: "paste",
   filter: "",
   sort: "newest",
+  lastQuestion: "",
+  lastAnswer: null,
+  fileStatus: new Map(),
 };
 
 class ApiError extends Error {
@@ -165,7 +172,12 @@ async function api(path, options = {}) {
 
 /* ---------------- 提示浮层 ---------------- */
 function toast(message, kind = "info") {
+  const host = $("toasts");
+  // 最多同时显示 3 条，新的顶掉最旧的，避免遮住页面操作
+  while (host.children.length >= 3) host.firstElementChild.remove();
+  const life = kind === "error" ? 9000 : 4200;
   const box = el("div", `toast is-${kind}`);
+  box.style.setProperty("--toast-life", `${life}ms`);
   const icon = el("span", "toast-icon");
   icon.innerHTML = svg(kind === "error" ? "alert" : kind === "success" ? "check" : "info", 13);
   box.appendChild(icon);
@@ -179,8 +191,8 @@ function toast(message, kind = "info") {
   };
   close.addEventListener("click", remove);
   box.appendChild(close);
-  $("toasts").appendChild(box);
-  const timer = setTimeout(remove, kind === "error" ? 9000 : 4200);
+  host.appendChild(box);
+  const timer = setTimeout(remove, life);
   return box;
 }
 
@@ -220,11 +232,13 @@ function setBusy(button, busy, busyText) {
 // 模型接口没配好时，问答与入库都不可用：按钮置灰，把原因写在 title 与顶部横幅里
 function applyReadiness() {
   const ready = Boolean(state.status?.llm_ready);
-  for (const id of ["askBtn", "ingestBtn"]) {
+  for (const id of ["askBtn", "ingestBtn", "regenerateBtn"]) {
     const button = $(id);
-    if (button.classList.contains("is-busy")) continue;
+    if (!button || button.classList.contains("is-busy")) continue;
     button.disabled = !ready;
-    button.title = ready ? "" : "先在 Workers 控制台配好 API_URL / API_KEY，再刷新页面";
+    if (id !== "regenerateBtn") {
+      button.title = ready ? "" : "先在 Workers 控制台配好 API_URL / API_KEY，再刷新页面";
+    }
   }
 }
 
@@ -247,6 +261,7 @@ function renderStatus() {
   facts.textContent = "";
   line.hidden = true;
   line.textContent = "";
+  $("tokenSaved").classList.toggle("hidden", !state.token);
 
   if (!status) {
     line.hidden = false;
@@ -410,7 +425,7 @@ function focusSource(index) {
 }
 
 // 极简 Markdown 渲染：只生成 DOM 节点，不拼 HTML，文档与回答里的内容永远当纯文本处理
-function renderInline(target, text) {
+function renderInline(target, text, sourceMap) {
   const parts = String(text).split(/(\*\*[^*]+\*\*|`[^`]+`|\[\d+\])/g);
   for (const part of parts) {
     if (!part) continue;
@@ -420,10 +435,11 @@ function renderInline(target, text) {
       target.appendChild(el("code", "inline-code", part.slice(1, -1)));
     } else if (/^\[\d+\]$/.test(part)) {
       const number = part.slice(1, -1);
+      const sourceTitle = sourceMap?.get(number);
       const chip = el("button", "cite", part);
       chip.type = "button";
-      chip.title = `跳到来源 ${number}`;
-      chip.setAttribute("aria-label", `查看来源 ${number}`);
+      chip.title = sourceTitle ? `来源 ${number} · 《${sourceTitle}》` : `跳到来源 ${number}`;
+      chip.setAttribute("aria-label", `查看来源 ${number}${sourceTitle ? `：${sourceTitle}` : ""}`);
       chip.addEventListener("click", () => focusSource(Number(number)));
       target.appendChild(chip);
     } else {
@@ -432,7 +448,7 @@ function renderInline(target, text) {
   }
 }
 
-function renderMarkdown(target, text) {
+function renderMarkdown(target, text, sourceMap) {
   const lines = String(text ?? "")
     .replace(/\r\n?/g, "\n")
     .split("\n");
@@ -453,7 +469,7 @@ function renderMarkdown(target, text) {
     if (heading) {
       resetList();
       const node = el("h4", "answer-h");
-      renderInline(node, heading[1]);
+      renderInline(node, heading[1], sourceMap);
       target.appendChild(node);
       continue;
     }
@@ -468,13 +484,13 @@ function renderMarkdown(target, text) {
         target.appendChild(list);
       }
       const item = el("li");
-      renderInline(item, bullet ? bullet[1] : ordered[2]);
+      renderInline(item, bullet ? bullet[1] : ordered[2], sourceMap);
       list.appendChild(item);
       continue;
     }
     resetList();
     const paragraph = el("p", "answer-p");
-    renderInline(paragraph, line);
+    renderInline(paragraph, line, sourceMap);
     target.appendChild(paragraph);
   }
 }
@@ -487,7 +503,8 @@ function renderAnswer(target, data) {
     callout.appendChild(el("span", "", "没有找到足够相关的资料，本次未调用模型"));
     target.appendChild(callout);
   }
-  renderMarkdown(target, data.answer);
+  const sourceMap = new Map((data.sources || []).map((source) => [String(source.index), source.title]));
+  renderMarkdown(target, data.answer, sourceMap);
   if (!data.answer) target.appendChild(el("p", "answer-p answer-empty", "（没有返回正文）"));
 }
 
@@ -612,6 +629,7 @@ function fillQuestion(text) {
   const input = $("question");
   input.value = text;
   updateQuestionCount();
+  autoGrow(input);
   input.focus();
   input.setSelectionRange(text.length, text.length);
 }
@@ -682,25 +700,76 @@ function visibleDocs() {
   return docs;
 }
 
+function formatDate(value) {
+  if (!value) return "—";
+  const date = new Date(`${String(value).replace(" ", "T")}Z`);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString("zh-CN", { year: "numeric", month: "2-digit", day: "2-digit" });
+}
+
+function renderDocSummary() {
+  const host = $("docSummary");
+  host.textContent = "";
+  if (!state.documents.length) {
+    host.classList.add("hidden");
+    return;
+  }
+  host.classList.remove("hidden");
+  const totalChunks = state.documents.reduce((sum, doc) => sum + (doc.chunk_count || 0), 0);
+  const totalChars = state.documents.reduce((sum, doc) => sum + (doc.char_count || 0), 0);
+  const latest = state.documents
+    .map((doc) => doc.created_at || "")
+    .sort()
+    .slice(-1)[0];
+  const cell = (label, value) => {
+    const box = el("div", "summary-cell");
+    box.appendChild(el("span", "", label));
+    box.appendChild(el("b", "", value));
+    host.appendChild(box);
+  };
+  cell("文档总数", `${state.documents.length} 篇`);
+  cell("片段总数", `${totalChunks} 个`);
+  cell("资料字数", `${totalChars.toLocaleString("zh-CN")} 字`);
+  cell("最近入库", formatDate(latest));
+}
+
+function fillSampleDoc() {
+  selectMode("paste");
+  $("docTitle").value = SAMPLE_DOC.title;
+  $("pasted").value = SAMPLE_DOC.text;
+  updatePasteCount();
+  autoGrow($("pasted"));
+  $("ingestBtn").scrollIntoView({ behavior: "smooth", block: "center" });
+  $("ingestBtn").focus();
+  toast("已填入示例内容，点「入库正文」即可体验");
+}
+
 function renderDocs() {
   const target = $("docList");
   target.textContent = "";
   $("segDocCount").textContent = String(state.documents.length);
   $("docCountBadge").textContent = String(state.documents.length);
+  renderDocSummary();
 
   if (!state.documents.length) {
     const empty = el("div", "empty");
     empty.appendChild(emptyIcon("book"));
     empty.appendChild(el("div", "empty-title", "知识库还是空的"));
     empty.appendChild(el("div", "empty-text", "在「添加知识」里粘贴正文、上传文件或填一个网址，资料会被切片、嵌入并写入向量库，之后就能提问了。"));
-    const action = el("button", "btn btn-primary btn-sm empty-action");
+    const actions = el("div", "empty-actions");
+    const action = el("button", "btn btn-primary btn-sm");
     action.type = "button";
     action.appendChild(el("span", "btn-label", "添加第一篇文档"));
     action.addEventListener("click", () => {
       $("docTitle").focus();
       window.scrollTo({ top: 0, behavior: "smooth" });
     });
-    empty.appendChild(action);
+    const sample = el("button", "btn btn-ghost btn-sm");
+    sample.type = "button";
+    sample.appendChild(el("span", "btn-label", "填入示例内容"));
+    sample.addEventListener("click", fillSampleDoc);
+    actions.append(action, sample);
+    empty.appendChild(actions);
     target.appendChild(empty);
     return;
   }
@@ -773,29 +842,71 @@ function renderDocs() {
   }
 }
 
+function fileKey(file) {
+  return `${file.name}::${file.size}`;
+}
+
 function renderFiles() {
   const list = $("fileList");
   list.textContent = "";
   const files = [...$("files").files];
   for (const [index, file] of files.entries()) {
-    const item = el("li", "file-item");
+    const status = state.fileStatus.get(fileKey(file));
+    const item = el("li", `file-item${status ? ` is-${status}` : ""}`);
     item.appendChild(iconEl("file", 16));
     item.appendChild(el("span", "file-name", file.name));
     item.appendChild(el("span", "file-size", formatSize(file.size)));
-    const remove = el("button", "file-remove", "×");
-    remove.type = "button";
-    remove.setAttribute("aria-label", `移除 ${file.name}`);
-    remove.addEventListener("click", (event) => {
-      event.preventDefault();
-      removeFile(index);
-    });
-    item.appendChild(remove);
+    if (status === "uploading" || status === "done" || status === "error") {
+      const badge = el("span", `file-status is-${status}`);
+      if (status === "done") badge.innerHTML = svg("check", 11);
+      else if (status === "error") badge.innerHTML = svg("alert", 11);
+      item.appendChild(badge);
+    }
+    if (status !== "uploading") {
+      const remove = el("button", "file-remove", "×");
+      remove.type = "button";
+      remove.setAttribute("aria-label", `移除 ${file.name}`);
+      remove.addEventListener("click", (event) => {
+        event.preventDefault();
+        removeFile(index);
+      });
+      item.appendChild(remove);
+    }
     list.appendChild(item);
   }
   if (state.mode === "file") {
     const total = files.reduce((sum, file) => sum + file.size, 0);
-    $("ingestHint").textContent = files.length ? `已选 ${files.length} 个文件，共 ${formatSize(total)}` : MODE_HINTS.file;
+    const uploading = files.some((file) => state.fileStatus.get(fileKey(file)) === "uploading");
+    if (uploading) {
+      const done = files.filter((file) => state.fileStatus.get(fileKey(file)) === "done").length;
+      $("ingestHint").textContent = `正在入库 ${Math.min(done + 1, files.length)} / ${files.length}…`;
+    } else {
+      $("ingestHint").textContent = files.length ? `已选 ${files.length} 个文件，共 ${formatSize(total)}` : MODE_HINTS.file;
+    }
   }
+}
+
+function setUploadProgress(done, total) {
+  const wrap = $("uploadProgress");
+  const bar = $("uploadProgressBar");
+  if (!total || done >= total) {
+    bar.style.width = total ? "100%" : "0%";
+    if (!total) wrap.classList.add("hidden");
+    return;
+  }
+  wrap.classList.remove("hidden");
+  bar.style.width = `${Math.round((done / total) * 100)}%`;
+}
+
+function resetUploadState() {
+  state.fileStatus.clear();
+  $("uploadProgress").classList.add("hidden");
+  $("uploadProgressBar").style.width = "0%";
+}
+
+function onFilesChanged() {
+  resetUploadState();
+  renderFiles();
 }
 
 function removeFile(index) {
@@ -844,6 +955,7 @@ async function loadDocs() {
     renderStatus();
   } catch (error) {
     target.textContent = "";
+    $("docSummary").classList.add("hidden");
     // 还没初始化资源时接口必然报错，这里给一个安静的引导，不弹错误提示
     if (state.status && !state.status.provisioned) {
       const empty = el("div", "empty");
@@ -857,6 +969,29 @@ async function loadDocs() {
     }
   } finally {
     refresh.disabled = false;
+  }
+}
+
+// 切回标签页时静默刷新状态与文档，不打扰当前操作
+async function quietRefresh() {
+  if (document.hidden) return;
+  if (document.querySelector(".btn.is-busy")) return;
+  if (!$("confirmScrim").hidden) return;
+  try {
+    const status = await api("/api/status");
+    state.status = status;
+    renderStatus();
+    renderBanners();
+    applyReadiness();
+    if (status.provisioned) {
+      const data = await api("/api/documents");
+      state.documents = data.documents || [];
+      state.counts = data.counts || null;
+      renderDocs();
+      renderStatus();
+    }
+  } catch {
+    /* 静默刷新失败不打扰用户 */
   }
 }
 
@@ -902,6 +1037,76 @@ async function runSetup() {
   }
 }
 
+function buildAnswerMarkdown(data) {
+  if (!data) return "";
+  const lines = [];
+  lines.push(`# ${data.question || state.lastQuestion || "问答"}`);
+  lines.push("");
+  lines.push($("answer").innerText.trim());
+  const sources = data.sources || [];
+  if (sources.length) {
+    lines.push("");
+    lines.push("## 引用来源");
+    lines.push("");
+    for (const source of sources) {
+      lines.push(
+        `${source.index}. 《${source.title}》（片段 ${source.chunks.join("、")}）· 综合 ${source.score.toFixed(3)} · 语义 ${source.vector.toFixed(3)} · 关键词命中 ${Math.round(source.lexical * 100)}%`
+      );
+      if (source.excerpt) lines.push(`   > ${source.excerpt.replace(/\s*\n\s*/g, " ")}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+function downloadMarkdown() {
+  const data = state.lastAnswer;
+  if (!data) return;
+  const text = buildAnswerMarkdown(data);
+  const now = new Date();
+  const pad = (value) => String(value).padStart(2, "0");
+  const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}`;
+  const blob = new Blob([text], { type: "text/markdown;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `rag-answer-${stamp}.md`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast("已导出 Markdown 文件", "success");
+}
+
+function flashButtonLabel(button, text) {
+  const label = button.querySelector(".btn-label") || button;
+  if (!label.dataset.original) label.dataset.original = label.textContent;
+  label.textContent = text;
+  clearTimeout(button._flashTimer);
+  button._flashTimer = setTimeout(() => {
+    label.textContent = label.dataset.original;
+  }, 1500);
+}
+
+async function copyText(text, button, okMessage) {
+  if (!text) return;
+  try {
+    await navigator.clipboard.writeText(text);
+    if (button) flashButtonLabel(button, "已复制");
+    toast(okMessage, "success");
+  } catch {
+    toast("复制失败，请手动选中文本复制", "error");
+  }
+}
+
+function autoGrow(textarea) {
+  if (!textarea) return;
+  const max = textarea.id === "question" ? 300 : 520;
+  textarea.style.height = "auto";
+  const next = Math.min(textarea.scrollHeight + 2, max);
+  textarea.style.height = `${next}px`;
+  textarea.style.overflowY = textarea.scrollHeight > max ? "auto" : "hidden";
+}
+
 async function submitAsk() {
   const question = $("question").value.trim();
   if (!question) {
@@ -915,14 +1120,21 @@ async function submitAsk() {
   $("askResult").classList.add("hidden");
   $("askLoading").classList.remove("hidden");
 
-  const steps = ["向量召回 + 关键词召回", "本地重排与去重", "拼装上下文并生成回答"];
+  const stepItems = [...$("loadingSteps").children];
+  const setStep = (index) => {
+    stepItems.forEach((item, i) => {
+      item.classList.toggle("is-active", i === index);
+      item.classList.toggle("is-done", i < index);
+    });
+  };
   let stepIndex = 0;
-  $("loadingStep").textContent = steps[0];
+  setStep(0);
   const stepTimer = setInterval(() => {
-    stepIndex = Math.min(stepIndex + 1, steps.length - 1);
-    $("loadingStep").textContent = steps[stepIndex];
+    stepIndex = Math.min(stepIndex + 1, stepItems.length - 1);
+    setStep(stepIndex);
   }, 900);
 
+  state.lastQuestion = question;
   pushHistory(question);
   try {
     const data = await api("/api/ask", {
@@ -930,6 +1142,7 @@ async function submitAsk() {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ question, topK: Number($("topK").value) }),
     });
+    state.lastAnswer = data;
     renderAnswer($("answer"), data);
     renderSources($("sources"), data.sources, data.terms);
     renderMeta(data);
@@ -938,8 +1151,17 @@ async function submitAsk() {
     $("answerSub").textContent = data.noContext
       ? "没有找到足够相关的资料，未调用模型"
       : `由 ${data.model || "模型"} 依据检索到的资料生成`;
+
+    const rq = $("resultQuestion");
+    rq.textContent = "";
+    const rqIcon = el("span", "rq-icon");
+    rqIcon.innerHTML = svg("chat", 13);
+    rq.appendChild(rqIcon);
+    rq.appendChild(el("span", "rq-text", question));
+
     $("askResult").classList.toggle("is-nocontext", Boolean(data.noContext));
-    $("copyAnswer").disabled = !data.answer;
+    for (const id of ["copyAnswer", "copyAnswerSources", "downloadAnswer"]) $(id).disabled = !data.answer;
+    $("regenerateBtn").disabled = !state.status?.llm_ready;
     $("askResult").classList.remove("hidden");
     $("askResult").scrollIntoView({ behavior: "smooth", block: "nearest" });
   } catch (error) {
@@ -1003,6 +1225,10 @@ async function submitIngest() {
   setBusy(button, true, state.mode === "file" && files.length > 1 ? `入库 1/${files.length}…` : "入库中…");
   clearNotice($("ingestError"));
   $("ingestResult").classList.add("hidden");
+  if (state.mode === "file") {
+    resetUploadState();
+    renderFiles();
+  }
 
   try {
     const results = [];
@@ -1016,15 +1242,28 @@ async function submitIngest() {
       );
     } else if (state.mode === "file") {
       for (const [index, file] of files.entries()) {
+        const key = fileKey(file);
+        state.fileStatus.set(key, "uploading");
+        renderFiles();
+        setUploadProgress(index, files.length);
         if (files.length > 1) label.textContent = `入库 ${index + 1}/${files.length}…`;
         const fileTitle = files.length === 1 && title ? title : file.name.replace(/\.[^.]+$/, "");
-        results.push(
-          await api("/api/documents", {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ title: fileTitle, text: await file.text() }),
-          })
-        );
+        try {
+          results.push(
+            await api("/api/documents", {
+              method: "POST",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ title: fileTitle, text: await file.text() }),
+            })
+          );
+        } catch (error) {
+          state.fileStatus.set(key, "error");
+          renderFiles();
+          throw error;
+        }
+        state.fileStatus.set(key, "done");
+        renderFiles();
+        setUploadProgress(index + 1, files.length);
       }
     } else {
       results.push(
@@ -1049,8 +1288,10 @@ async function submitIngest() {
     $("files").value = "";
     $("pageUrl").value = "";
     $("docTitle").value = "";
+    resetUploadState();
     renderFiles();
     updatePasteCount();
+    autoGrow($("pasted"));
     showIngestResult(results);
     await Promise.all([loadDocs(), loadStatus()]);
   } catch (error) {
@@ -1105,6 +1346,16 @@ function selectTab(name) {
   for (const panel of document.querySelectorAll(".panel")) {
     panel.classList.toggle("is-active", panel.id === `panel-${name}`);
   }
+  positionSegIndicator();
+}
+
+function positionSegIndicator() {
+  const indicator = $("segIndicator");
+  const active = document.querySelector(".seg.is-active");
+  if (!indicator || !active) return;
+  indicator.style.width = `${active.offsetWidth}px`;
+  indicator.style.transform = `translateX(${active.offsetLeft}px)`;
+  indicator.classList.add("is-ready");
 }
 
 function selectMode(mode) {
@@ -1209,6 +1460,7 @@ $("saveToken").addEventListener("click", () => {
   state.token = $("token").value.trim();
   if (state.token) localStorage.setItem(TOKEN_KEY, state.token);
   else localStorage.removeItem(TOKEN_KEY);
+  $("tokenSaved").classList.toggle("hidden", !state.token);
   toast(state.token ? "令牌已保存在本地浏览器" : "已清空令牌", state.token ? "success" : "info");
   setSettings(false);
   loadStatus();
@@ -1219,6 +1471,7 @@ $("clearToken").addEventListener("click", () => {
   state.token = "";
   $("token").value = "";
   localStorage.removeItem(TOKEN_KEY);
+  $("tokenSaved").classList.add("hidden");
   toast("已清除本地令牌");
   setSettings(false);
   loadStatus();
@@ -1230,26 +1483,32 @@ $("token").addEventListener("keydown", (event) => {
 });
 
 $("askBtn").addEventListener("click", submitAsk);
-$("question").addEventListener("input", updateQuestionCount);
+$("question").addEventListener("input", () => {
+  updateQuestionCount();
+  autoGrow($("question"));
+});
 $("question").addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key === "Enter") submitAsk();
 });
 
-$("copyAnswer").addEventListener("click", async () => {
-  const text = $("answer").innerText.trim();
-  if (!text) return;
-  const button = $("copyAnswer");
-  const label = button.querySelector(".btn-label") || button;
-  try {
-    await navigator.clipboard.writeText(text);
-    label.textContent = "已复制";
-    setTimeout(() => {
-      label.textContent = "复制答案";
-    }, 1500);
-    toast("答案已复制到剪贴板", "success");
-  } catch {
-    toast("复制失败，请手动选中文本复制", "error");
+$("copyAnswer").addEventListener("click", () => {
+  copyText($("answer").innerText.trim(), $("copyAnswer"), "答案已复制到剪贴板");
+});
+
+$("copyAnswerSources").addEventListener("click", () => {
+  copyText(buildAnswerMarkdown(state.lastAnswer), $("copyAnswerSources"), "已复制回答与引用来源");
+});
+
+$("downloadAnswer").addEventListener("click", downloadMarkdown);
+
+$("regenerateBtn").addEventListener("click", () => {
+  if (!state.lastQuestion) return;
+  if ($("question").value.trim() !== state.lastQuestion) {
+    $("question").value = state.lastQuestion;
+    updateQuestionCount();
+    autoGrow($("question"));
   }
+  submitAsk();
 });
 
 $("clearHistory").addEventListener("click", () => {
@@ -1266,13 +1525,21 @@ $("ingestBtn").addEventListener("click", submitIngest);
 $("pageUrl").addEventListener("keydown", (event) => {
   if (event.key === "Enter") submitIngest();
 });
-$("files").addEventListener("change", renderFiles);
+$("files").addEventListener("change", onFilesChanged);
 $("refreshBtn").addEventListener("click", loadDocs);
+$("refreshStatus").addEventListener("click", async () => {
+  await loadStatus();
+  toast("服务状态已刷新", "success");
+});
 
-$("pasted").addEventListener("input", updatePasteCount);
+$("pasted").addEventListener("input", () => {
+  updatePasteCount();
+  autoGrow($("pasted"));
+});
 $("clearPaste").addEventListener("click", () => {
   $("pasted").value = "";
   updatePasteCount();
+  autoGrow($("pasted"));
   $("pasted").focus();
 });
 
@@ -1301,7 +1568,7 @@ dropzone.addEventListener("drop", (event) => {
     toast("当前浏览器不支持拖拽，请点击选择文件", "error");
     return;
   }
-  renderFiles();
+  onFilesChanged();
 });
 
 $("ingestResultClose").addEventListener("click", () => $("ingestResult").classList.add("hidden"));
@@ -1339,10 +1606,32 @@ $("confirmScrim").addEventListener("keydown", (event) => {
 });
 
 /* ---------------- 初始化 ---------------- */
+const topbar = document.querySelector(".topbar");
+const updateTopbarShadow = () => topbar.classList.toggle("is-scrolled", window.scrollY > 8);
+window.addEventListener("scroll", updateTopbarShadow, { passive: true });
+
+window.addEventListener("resize", positionSegIndicator);
+document.addEventListener("visibilitychange", quietRefresh);
+
+// 按 / 聚焦提问框（输入控件内不拦截）
+document.addEventListener("keydown", (event) => {
+  if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+  const target = event.target;
+  const tag = target?.tagName;
+  if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || target?.isContentEditable) return;
+  if (!$("confirmScrim").hidden || settingsPanel.classList.contains("is-open")) return;
+  if (!$("panel-ask").classList.contains("is-active")) return;
+  event.preventDefault();
+  $("question").focus();
+});
+
 applyTheme();
 renderExamples();
 renderHistory();
 $("token").value = state.token;
 selectMode("paste");
 updatePasteCount();
+updateTopbarShadow();
+requestAnimationFrame(positionSegIndicator);
+if (document.fonts?.ready) document.fonts.ready.then(positionSegIndicator);
 loadStatus().then(() => loadDocs());
