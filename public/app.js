@@ -15,11 +15,6 @@ const ORIGIN_META = {
   paste: { label: "粘贴", icon: "clipboard" },
   url: { label: "网址抓取", icon: "link" },
 };
-const EXAMPLES = [
-  "跨月的红字确认单要怎么处理才能正常开票？",
-  "退货申请需要在几天内提交？",
-  "发票开错了怎么重开？",
-];
 const SAMPLE_DOC = {
   title: "退货政策（示例）",
   text: "# 退货政策\n\n## 一、退货期限\n退货申请需在签收后七天内提交，逾期将无法受理。\n\n## 二、商品要求\n商品需保持完好，附带发票、赠品与包装。\n\n## 三、发票处理\n跨月发票需要先开具红字确认单，再重新开具发票。",
@@ -927,7 +922,7 @@ function renderTerms(terms) {
   if (list.length > shown.length) row.appendChild(el("span", "terms-label", `+${list.length - shown.length}`));
 }
 
-/* ---------------- 示例与历史提问 ---------------- */
+/* ---------------- 历史提问 ---------------- */
 function updateQuestionCount() {
   $("questionCount").textContent = `${$("question").value.length} / 2000`;
 }
@@ -939,19 +934,6 @@ function fillQuestion(text) {
   autoGrow(input);
   input.focus();
   input.setSelectionRange(text.length, text.length);
-}
-
-function renderExamples() {
-  const host = $("exampleChips");
-  host.textContent = "";
-  for (const text of EXAMPLES) {
-    const button = el("button", "chip-example");
-    button.type = "button";
-    button.title = text;
-    button.appendChild(el("span", "chip-text", text));
-    button.addEventListener("click", () => fillQuestion(text));
-    host.appendChild(button);
-  }
 }
 
 function renderHistory() {
@@ -1928,7 +1910,6 @@ document.addEventListener("keydown", (event) => {
 });
 
 applyTheme();
-renderExamples();
 renderHistory();
 $("token").value = state.token;
 selectMode("paste");

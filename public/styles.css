@@ -1597,7 +1597,6 @@ select {
   min-width: 0;
 }
 
-.chip-example,
 .chip-history {
   display: inline-flex;
   align-items: center;
@@ -1615,7 +1614,6 @@ select {
   transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease, transform 0.1s ease;
 }
 
-.chip-example:hover,
 .chip-history:hover {
   border-color: var(--accent-line);
   background: var(--accent-soft);
@@ -1623,7 +1621,6 @@ select {
   transform: translateY(-1px);
 }
 
-.chip-example .chip-text,
 .chip-history .chip-text {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -3476,7 +3473,6 @@ ol.answer-list li.has-mark::before {
     padding-left: 48px;
   }
 
-  .chip-example .chip-text,
   .chip-history .chip-text {
     max-width: 200px;
   }
